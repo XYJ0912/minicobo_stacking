@@ -1,0 +1,4 @@
+[submodule "src/jaka_ros2"]
+	path = src/jaka_ros2
+	url = https://github.com/JAKARobotics/jaka_ros2.git
+	ignore = dirty

@@ -1,0 +1,22 @@
+# Goal. Original detection stamp, frame_id=table.
+std_msgs/Header header
+string calibration_id
+string attempt_id
+string label
+uint8 layer
+float64 pick_x_m
+float64 pick_y_m
+float64 place_x_m
+float64 place_y_m
+float64 delta_yaw_rad
+---
+# Result. Motion completion is separate from stack verification.
+string attempt_id
+string code
+string detail
+bool released
+bool clear_of_scene
+---
+# Feedback
+string phase
+string vacuum

@@ -1,0 +1,39 @@
+%YAML:1.0
+---
+schema_version: 1
+image_width: 800
+image_height: 600
+camera_frame: "demo_camera_optical_frame"
+board_frame: "table_frame"
+cols: 9
+rows: 6
+square_size_m: 0.025
+origin_corner: 0
+use_camera_info: 1
+H_pixel_to_board: !!opencv-matrix
+   rows: 3
+   cols: 3
+   dt: d
+   data: [ 0.0004166666666666667, 0., -0.06666666666666667, 0., 0.0004166666666666667, -0.0625, 0., 0., 1. ]
+K: !!opencv-matrix
+   rows: 3
+   cols: 3
+   dt: d
+   data: [ 800., 0., 400., 0., 800., 300., 0., 0., 1. ]
+D: !!opencv-matrix
+   rows: 1
+   cols: 5
+   dt: d
+   data: [ 0., 0., 0., 0., 0. ]
+R_camera_from_board: !!opencv-matrix
+   rows: 3
+   cols: 3
+   dt: d
+   data: [ 1., 0., 0., 0., 1., 0., 0., 0., 1. ]
+t_camera_from_board: !!opencv-matrix
+   rows: 3
+   cols: 1
+   dt: d
+   data: [ -0.1, -0.0625, 0.3333333333333333 ]
+rms_error_mm: 0.
+max_error_mm: 0.

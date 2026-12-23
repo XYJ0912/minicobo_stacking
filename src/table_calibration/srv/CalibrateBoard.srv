@@ -1,0 +1,7 @@
+# Choose one of the four labelled outer INNER corners (0..3).
+uint8 origin_corner
+---
+bool success
+string message
+float64 rms_error_mm
+float64 max_error_mm

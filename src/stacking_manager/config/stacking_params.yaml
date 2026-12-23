@@ -1,0 +1,32 @@
+stacking_manager:
+  ros__parameters:
+    # 'vision' uses /blocks/scene from B; 'fixed' uses fixed_picks_* for Stage 2 (M1/M2 with C)
+    mode: 'vision'
+    # Safety default: start in INIT standby; call /stacking_manager/start to begin
+    auto_start: false
+    round_id: 'R01'
+    calibration_id: 'cal_v1'
+    # Bottom-to-top stacking order: QR -> ARM -> CHIP -> LOGO
+    order: ['QR', 'ARM', 'CHIP', 'LOGO']
+    # Fixed collection zone drop point in table frame (meters) - calibrate with B & C before real run
+    place_x_m: 0.220
+    place_y_m: 0.075
+    # Target block edge angle in table frame (rad); 90-deg symmetry applied in compute_delta_yaw
+    target_edge_rad: 0.0
+    # Stage 2 fixed-point mode coordinates (meters / rad) for [QR, ARM, CHIP, LOGO]
+    # Replace with real measured points from B & C before running on real robot!
+    fixed_picks_x_m: [0.075, 0.025, 0.075, 0.075]
+    fixed_picks_y_m: [0.125, 0.075, 0.075, 0.025]
+    fixed_picks_edge_rad: [0.0, 0.0, 0.0, 0.0]
+    # Retry & validation thresholds
+    max_retries_per_layer: 1
+    min_confidence: 0.50
+    scene_max_age_sec: 2.0
+    robot_state_max_age_sec: 2.0
+    execute_timeout_sec: 60.0
+    verify_timeout_sec: 10.0
+    # Monotonic time budget (seconds)
+    time_limit_sec: 180.0
+    min_cycle_margin_sec: 15.0
+    # CSV attempt & summary logs directory
+    log_dir: '/root/ros2_ws/stacking_logs'

@@ -1,0 +1,31 @@
+# ROS 2 colcon workspace artifacts
+build/
+install/
+log/
+
+# Runtime logs & temporary data
+stacking_logs/
+*.bag
+*.db3
+*.mcap
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Large ML weights & datasets (sync separately via cloud drive / LFS)
+*.pt
+*.pth
+*.onnx
+*.engine
+
+# Backup / editor / OS files
+*.bak
+*.swp
+*~
+.DS_Store
+.vscode/
+.idea/

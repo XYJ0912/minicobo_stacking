@@ -1,0 +1,10 @@
+# Original RAW image header, dimensions and pixel, not network resized coordinates.
+std_msgs/Header image_header
+uint32 image_width
+uint32 image_height
+float64 u
+float64 v
+---
+bool success
+string message
+geometry_msgs/PointStamped board_point
