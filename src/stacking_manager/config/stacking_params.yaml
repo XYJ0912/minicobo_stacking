@@ -28,5 +28,5 @@ stacking_manager:
     # Monotonic time budget (seconds)
     time_limit_sec: 180.0
     min_cycle_margin_sec: 15.0
-    # CSV attempt & summary logs directory
-    log_dir: '/root/ros2_ws/stacking_logs'
+    # CSV attempt & summary logs directory (relative to workspace root for portability)
+    log_dir: 'stacking_logs'
