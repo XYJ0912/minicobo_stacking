@@ -68,6 +68,7 @@ class StackingManagerNode(Node):
         self.declare_parameter('fixed_picks_y_m', [0.125, 0.075, 0.075, 0.025])
         self.declare_parameter('fixed_picks_edge_rad', [0.0, 0.0, 0.0, 0.0])
         self.declare_parameter('max_retries_per_layer', 1)
+        self.declare_parameter('allow_retry_on_unknown_vacuum', False)
         self.declare_parameter('min_confidence', 0.50)
         self.declare_parameter('scene_max_age_sec', 2.0)
         self.declare_parameter('robot_state_max_age_sec', 2.0)
@@ -151,6 +152,9 @@ class StackingManagerNode(Node):
             float(x) for x in self.get_parameter('fixed_picks_edge_rad').value
         ]
         self.max_retries_per_layer = int(self.get_parameter('max_retries_per_layer').value)
+        self.allow_retry_on_unknown_vacuum = bool(
+            self.get_parameter('allow_retry_on_unknown_vacuum').value
+        )
         self.min_confidence = float(self.get_parameter('min_confidence').value)
         self.scene_max_age_sec = float(self.get_parameter('scene_max_age_sec').value)
         self.robot_state_max_age_sec = float(self.get_parameter('robot_state_max_age_sec').value)
@@ -655,10 +659,16 @@ class StackingManagerNode(Node):
             if res.code == 'OK' and terminal_ok and res.released:
                 self._commit_layer('fixed mode OK', 'UNKNOWN', 'UNKNOWN')
                 return
+            vac_ok_fixed = self.latest_robot_state is not None and (
+                self.latest_robot_state.vacuum == 'EMPTY'
+                or (
+                    self.allow_retry_on_unknown_vacuum
+                    and self.latest_robot_state.vacuum == 'UNKNOWN'
+                )
+            )
             if (
                 res.code == 'NO_PICK'
-                and self.latest_robot_state is not None
-                and self.latest_robot_state.vacuum == 'EMPTY'
+                and vac_ok_fixed
                 and self.retries_for_current_layer < self.max_retries_per_layer
             ):
                 self._reobserve_for_retry('fixed mode NO_PICK retry', 'UNKNOWN', 'UNKNOWN')
@@ -700,6 +710,7 @@ class StackingManagerNode(Node):
             robot_vacuum=robot_vac,
             retry_budget_left=(self.retries_for_current_layer < self.max_retries_per_layer),
             min_confidence=self.min_confidence,
+            allow_retry_on_unknown_vacuum=self.allow_retry_on_unknown_vacuum,
         )
 
         if decision == 'IGNORE':

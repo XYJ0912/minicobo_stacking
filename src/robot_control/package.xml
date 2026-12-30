@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>robot_control</name>
+  <version>0.1.0</version>
+  <description>MiniCobo team C. Standalone ROS 2 mock action and optional MoveIt planning preview.</description>
+  <maintainer email="team@example.invalid">MiniCobo C</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
+  <depend>stacking_interfaces</depend>
+  <depend>rclpy</depend>
+  <depend>action_msgs</depend>
+  <depend>rclcpp</depend>
+  <depend>moveit_ros_planning_interface</depend>
+  <depend>moveit_msgs</depend>
+  <depend>moveit_core</depend>
+  <depend>geometry_msgs</depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

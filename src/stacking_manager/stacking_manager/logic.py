@@ -221,6 +221,7 @@ def evaluate_post_vision(
     robot_vacuum: str,
     retry_budget_left: bool,
     min_confidence: float,
+    allow_retry_on_unknown_vacuum: bool = False,
 ) -> Tuple[str, str]:
     """
     Evaluate post-action state in vision mode.
@@ -251,7 +252,10 @@ def evaluate_post_vision(
 
     # Branch 1: NO_PICK retry evaluation
     if result_code == 'NO_PICK':
-        if robot_vacuum != 'EMPTY':
+        vac_ok = (robot_vacuum == 'EMPTY') or (
+            allow_retry_on_unknown_vacuum and robot_vacuum == 'UNKNOWN'
+        )
+        if not vac_ok:
             return 'HOLD', f'NO_PICK but robot vacuum is {robot_vacuum!r} (must be EMPTY to retry)'
         if post_scene.top_label != expected_prev_top:
             return 'HOLD', (

@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Mock-only D client. Uses a unique ID and fresh stamps, never commits a real layer."""
+import argparse
+import sys
+import time
+from uuid import uuid4
+import rclpy
+from rclpy.node import Node
+from rclpy.action import ActionClient
+from rclpy.utilities import remove_ros_args
+from stacking_interfaces.action import PickPlace
+from stacking_interfaces.msg import RobotState
+from action_msgs.msg import GoalStatus
+from robot_control.core import example, PHASES, TEST_CASES
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument('--four',action='store_true')
+    p.add_argument('--layer',type=int,choices=(1,2,3,4),default=1)
+    p.add_argument('--expect',choices=TEST_CASES+('CANCELED',),default='OK')
+    p.add_argument('--yaw',type=float,default=0.)
+    args=p.parse_args(remove_ros_args(sys.argv)[1:])
+    if args.four and args.expect!='OK':p.error('--four only tests the success branch')
+    rclpy.init()
+    node=Node('d_mock_check')
+    ac=ActionClient(node,PickPlace,'/robot/pick_place')
+    latest=[]
+    def state(m):
+        latest[:]=[(m,time.monotonic())]
+    node.create_subscription(RobotState,'/robot/state',state,5)
+    def check(cond,msg):
+        if not cond:raise RuntimeError(msg)
+    def wait(f,timeout):
+        rclpy.spin_until_future_complete(node,f,timeout_sec=timeout)
+        check(f.done(),'timeout: stop and inspect server, do not replay')
+        return f.result()
+    try:
+        check(ac.wait_for_server(timeout_sec=6.0),'no /robot/pick_place; check terminal 1 and domain')
+        for k in (range(1,5) if args.four else [args.layer]):
+            until=time.monotonic()+6
+            while time.monotonic()<until:
+                rclpy.spin_once(node,timeout_sec=.15)
+                if latest and latest[0][0].ready and time.monotonic()-latest[0][1]<.5:break
+            else:raise RuntimeError('no fresh ready state; check fault and server')
+            # Refuse other servers. This test client uses only the isolated mock domain.
+            import os
+            check(os.environ.get('ROS_DOMAIN_ID')=='63' and os.environ.get('ROS_LOCALHOST_ONLY')=='1',
+                  'use source env.sh; only localhost domain 63 allowed')
+            # Wait for DDS discovery. Validate the actual state publisher and
+            # action owner, not just a transient graph-wide node list.
+            from rclpy.action.graph import get_action_server_names_and_types_by_node
+            until=time.monotonic()+7.
+            owners=[]
+            actions=[]
+            while time.monotonic()<until:
+                rclpy.spin_once(node,timeout_sec=.12)
+                owners=[(e.node_name,e.node_namespace) for e in
+                        node.get_publishers_info_by_topic('/robot/state')]
+                if owners==[('c_mock_server','/')]:
+                    try:
+                        actions=get_action_server_names_and_types_by_node(node,'c_mock_server','/')
+                    except RuntimeError:
+                        continue
+                    if (any(n=='/robot/pick_place' and 'stacking_interfaces/action/PickPlace' in t
+                            for n,t in actions) and latest and latest[0][0].ready and
+                            time.monotonic()-latest[0][1]<.5):
+                        break
+            else:
+                raise RuntimeError('mock server check failed: publishers='+str(owners)+
+                                   ' actions='+str(actions)+' nodes='+str(node.get_node_names_and_namespaces()))
+            g=example(k,'Ctest-'+uuid4().hex[:10],node.get_clock().now().nanoseconds,args.yaw)
+            q=PickPlace.Goal()
+            q.header.frame_id=g.frame
+            q.header.stamp=node.get_clock().now().to_msg()
+            for key,value in vars(g).items():
+                if key not in ('frame','stamp_ns'):setattr(q,key,value)
+            phases=[]
+            def feedback(f):
+                m=f.feedback
+                phases.append(m.phase)
+                print(m.phase,m.vacuum,flush=True)
+            print('SEND',q.attempt_id,q.label,k,flush=True)
+            h=wait(ac.send_goal_async(q,feedback_callback=feedback),5.)
+            check(h.accepted,'goal rejected; see C log')
+            result=h.get_result_async()
+            if args.expect=='CANCELED':
+                cancel=wait(h.cancel_goal_async(),4.)
+                check(bool(cancel.goals_canceling),'cancel not accepted')
+            response=wait(result,40.)
+            ret=response.result
+            print('RESULT',response.status,ret.code,ret.attempt_id,
+                  'released=',ret.released,'clear_of_scene=',ret.clear_of_scene,ret.detail)
+            status={'OK':GoalStatus.STATUS_SUCCEEDED,'CANCELED':GoalStatus.STATUS_CANCELED}
+            check(response.status==status.get(args.expect,GoalStatus.STATUS_ABORTED),'wrong ROS terminal state')
+            check(ret.attempt_id==g.attempt_id and ret.code==args.expect,'wrong result or ID')
+            if args.expect=='OK':
+                check(ret.released and ret.clear_of_scene,'missing release or retreat')
+                check(tuple(phases)==PHASES,'missing feedback: '+str(phases))
+            if args.expect=='NO_PICK':
+                check(not ret.released and ret.clear_of_scene,'wrong NO_PICK evidence')
+            if args.expect in ('FAULT','UNKNOWN','DROPPED','CANCELED'):
+                check(not ret.clear_of_scene,'unexpected clearance')
+        print('PASS mock C/D; no physical verification')
+    finally:
+        ac.destroy()
+        node.destroy_node()
+        if rclpy.ok():rclpy.shutdown()
+
+if __name__=='__main__':main()

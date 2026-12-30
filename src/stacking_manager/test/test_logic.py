@@ -85,7 +85,7 @@ def test_evaluate_post_vision_branches():
     )
     assert dec == 'REOBSERVE'
 
-    # NO_PICK with UNKNOWN vacuum -> HOLD
+    # NO_PICK with UNKNOWN vacuum -> HOLD by default
     dec, _ = evaluate_post_vision(
         active_attempt_id='R01-02', result_attempt_id='R01-02',
         result_code='NO_PICK', terminal_succeeded=False, released=False, clear_of_scene=True,
@@ -94,3 +94,14 @@ def test_evaluate_post_vision_branches():
         robot_vacuum='UNKNOWN', retry_budget_left=True, min_confidence=0.5,
     )
     assert dec == 'HOLD'
+
+    # NO_PICK with UNKNOWN vacuum -> REOBSERVE only when explicitly enabled
+    dec, _ = evaluate_post_vision(
+        active_attempt_id='R01-02', result_attempt_id='R01-02',
+        result_code='NO_PICK', terminal_succeeded=False, released=False, clear_of_scene=True,
+        expected_label='ARM', expected_prev_top='QR',
+        post_scene=post_nopick, scene_is_post_clear=True,
+        robot_vacuum='UNKNOWN', retry_budget_left=True, min_confidence=0.5,
+        allow_retry_on_unknown_vacuum=True,
+    )
+    assert dec == 'REOBSERVE'

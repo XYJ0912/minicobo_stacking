@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""C mock only. Publishes the team's real messages. No physical interface."""
+import time
+import os
+import math
+from dataclasses import fields
+import rclpy
+from rclpy.action import ActionServer, GoalResponse, CancelResponse
+from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.executors import MultiThreadedExecutor
+from rclpy.node import Node
+from stacking_interfaces.msg import RobotState
+from stacking_interfaces.action import PickPlace
+from robot_control.core import Goal, Controller, TEST_CASES, waypoints
+
+def decode(q):
+    t=q.header.stamp
+    return Goal(q.header.frame_id,t.sec*10**9+t.nanosec,
+                **{f.name:getattr(q,f.name) for f in fields(Goal)[2:]})
+
+class Mock(Node):
+    def __init__(self):
+        super().__init__('c_mock_server')
+        self.ctrl=Controller()
+        self.case=self.declare_parameter('scenario','OK').value
+        self.delay=self.declare_parameter('phase_s',0.35).value
+        if self.case not in TEST_CASES or not math.isfinite(self.delay) or not .05<=self.delay<=5.:
+            raise ValueError('scenario: '+str(TEST_CASES)+'; phase_s: 0.05..5.0')
+        self.pub=self.create_publisher(RobotState,'/robot/state',5)
+        self.timer=self.create_timer(.1,self.report)
+        self.group=ReentrantCallbackGroup()
+        self.srv=ActionServer(self,PickPlace,'/robot/pick_place',self.execute,
+                              goal_callback=self.goal, cancel_callback=self.cancel,
+                              callback_group=self.group)
+        self.get_logger().info('MOCK ONLY  /robot/pick_place  C_MOCK_01  scenario='+self.case)
+    def report(self):
+        m=RobotState()
+        m.header.stamp=self.get_clock().now().to_msg()
+        m.header.frame_id='table'
+        m.ready,m.busy,m.vacuum,m.fault=self.ctrl.state()
+        self.pub.publish(m)
+    def goal(self,q):
+        reason=self.ctrl.accept(decode(q),self.get_clock().now().nanoseconds)
+        if reason:
+            self.get_logger().warning('REJECT '+q.attempt_id+' '+reason)
+            return GoalResponse.REJECT
+        return GoalResponse.ACCEPT
+    def cancel(self,h):
+        return CancelResponse.ACCEPT
+    def execute(self,h):
+        g=decode(h.request)
+        result=PickPlace.Result()
+        result.attempt_id=g.attempt_id
+        def send(phase,vacuum):
+            fb=PickPlace.Feedback()
+            fb.phase=phase
+            fb.vacuum=vacuum
+            h.publish_feedback(fb)
+            self.get_logger().info(g.attempt_id+' '+phase+' '+vacuum)
+        def canceled():
+            return not rclpy.ok() or h.is_cancel_requested
+        def wait():
+            end=time.monotonic()+self.delay
+            while time.monotonic()<end:
+                if canceled():return True
+                time.sleep(.02)
+            return False
+        try:
+            pts=waypoints(g,self.ctrl.s)
+            self.get_logger().info('MOCK table poses '+str(pts))
+            v=self.ctrl.run(g,self.case,send,canceled,wait)
+            result.code=v.code
+            result.detail=v.detail
+            result.released=v.released
+            result.clear_of_scene=v.clear_of_scene
+            if h.is_cancel_requested:
+                if v.code!='CANCELED':
+                    self.ctrl.fault_stop('CANCELED')
+                    result.code='CANCELED'
+                    result.detail='MOCK late cancel; verify state'
+                h.canceled()
+            elif v.code=='OK':h.succeed()
+            else:h.abort()
+        except Exception as exc:
+            self.ctrl.fault_stop('FAULT')
+            result.code='FAULT'
+            result.detail='MOCK '+str(exc)
+            self.get_logger().error(result.detail)
+            if h.is_active:h.abort()
+        finally:
+            self.ctrl.finish(g.attempt_id)
+        return result
+
+def main():
+    if os.getenv('ROS_DOMAIN_ID')!='63' or os.getenv('ROS_LOCALHOST_ONLY')!='1':
+        raise SystemExit('Mock-only server: source env.sh, use localhost domain 63.')
+    rclpy.init()
+    node=Mock()
+    ex=MultiThreadedExecutor(num_threads=4)
+    ex.add_node(node)
+    try:ex.spin()
+    except KeyboardInterrupt:pass
+    finally:
+        ex.shutdown()
+        node.destroy_node()
+        if rclpy.ok():rclpy.shutdown()
+
+if __name__=='__main__':main()

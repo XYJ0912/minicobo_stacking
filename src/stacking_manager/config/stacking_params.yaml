@@ -20,6 +20,8 @@ stacking_manager:
     fixed_picks_edge_rad: [0.0, 0.0, 0.0, 0.0]
     # Retry & validation thresholds
     max_retries_per_layer: 1
+    # Keep false when vacuum sensor exists; set true ONLY after verifying safe NO_PICK retry without vacuum sensor
+    allow_retry_on_unknown_vacuum: false
     min_confidence: 0.50
     scene_max_age_sec: 2.0
     robot_state_max_age_sec: 2.0
